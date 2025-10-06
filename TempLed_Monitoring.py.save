@@ -1,0 +1,78 @@
+import time
+import board
+import adafruit_dht
+from gpiozero import LED, Servo
+from BlynkLib import Blynk
+
+
+# --- Blynk setup ---
+BLYNK_AUTH = "TMPL2IY1oGYee"   
+blynk = Blynk(BLYNK_AUTH,server="blynk.cloud",port=80)
+
+# --- Sensor setup ---
+dhtDevice = adafruit_dht.DHT11(board.D10)
+
+# --- LEDs setup ---
+lleds = [
+    LED(2),
+    LED(4),
+    LED(17),
+    LED(27),
+    LED(22)
+]
+
+# --- Servo setup ---
+servo = Servo(9)
+
+def turn_on_led(index):
+    """Turn on only one LED by index, turn off the rest."""
+    for i, led in enumerate(leds):
+        if i == index:
+            led.on()
+        else:
+            led.off()
+
+# --- Blynk Virtual Write Handler for Servo ---
+@blynk.VIRTUAL_WRITE(2)   # V3 -> Slider
+def control_servo(value):
+    # Slider sends a string, convert to int
+    angle = int(value[0])  
+
+
+    servo.value = (angle - 90) / 90.0  
+
+    print(f"Servo angle set to {angle}")
+
+# --- Main loop ---
+while True:
+    blynk.run()   # keep blynk connection alive
+    
+    try:
+        # Read sensor
+        temperature = dhtDevice.temperature
+        humidity = dhtDevice.humidity
+
+        print(f"Temp={temperature}C  Humidity={humidity}%")
+
+        # --- Send to Blynk ---
+        blynk.virtual_write(0, temperature)  # V0 -> Temperature Widget
+        blynk.virtual_write(1, humidity)     # V1 -> Humidity Widget
+
+        # --- LED ranges based on temperature ---
+        if temperature < 25:
+            turn_on_led(4)
+        elif 25 <= temperature < 27:
+            leds[4].on(); leds[3].on()
+        elif 27 <= temperature < 30:
+            leds[4].on(); leds[3].on(); leds[2].on()
+        elif 30 <= temperature < 35:
+            leds[4].on(); leds[3].on(); leds[2].on(); leds[1].on()
+        else:
+            for led in leds:
+                led.on()
+
+    except RuntimeError as e:
+        print("Sensor read error:", e)
+
+    time.sleep(2)
+
